@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>The Gaze of Medusa</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#0a0608;--eye-red:#ff1111;--heart:#ff3366;
+    --gold:#ffd700;--gem-blue:#00e5ff;--text-main:#e8d5a0;--text-dim:#8a7060;
+  }
+  html,body{width:100%;height:100%;background:var(--bg);overflow:hidden;
+    font-family:'Share Tech Mono',monospace;touch-action:none;user-select:none;}
+  #gameContainer{display:flex;flex-direction:column;align-items:center;
+    justify-content:center;width:100%;height:100%;position:relative;}
+
+  /* ── TITLE ── */
+  #titleScreen{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%,#2a0a1a 0%,#0a0608 70%);z-index:100;}
+  
+  /* 画像用のスタイル設定 */
+  .title-image {
+    width: 180px;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 50%; /* 円形にする設定。四角が良い場合は 0% にしてください */
+    border: 3px solid var(--eye-red);
+    margin-bottom: 20px;
+    box-shadow: 0 0 30px var(--eye-red);
+    animation: imagePulse 3s ease-in-out infinite;
+  }
+
+  @keyframes imagePulse {
+    0%, 100% { transform: scale(1); filter: brightness(1); }
+    50% { transform: scale(1.05); filter: brightness(1.3); box-shadow: 0 0 50px var(--eye-red); }
+  }
+
+  .title-en{font-family:'Cinzel',serif;font-size:clamp(18px,4.5vw,44px);font-weight:900;
+    color:var(--eye-red);text-shadow:0 0 20px #f00,0 0 50px #f006;
+    letter-spacing:4px;animation:titlePulse 2s ease-in-out infinite;}
+  .title-jp{font-family:'Cinzel',serif;font-size:clamp(24px,6vw,58px);font-weight:900;
+    color:var(--text-main);letter-spacing:6px;margin:6px 0 32px;
+    text-shadow:0 0 10px #ffd70066;}
+  @keyframes titlePulse{
+    0%,100%{text-shadow:0 0 20px #f00,0 0 40px #f006}
+    50%{text-shadow:0 0 30px #f00,0 0 70px #f00a}}
+  .start-btn{padding:14px 48px;background:linear-gradient(135deg,#3a0a10,#6a1020);
+    border:2px solid var(--eye-red);color:var(--text-main);font-family:'Cinzel',serif;
+    font-size:20px;font-weight:700;letter-spacing:4px;cursor:pointer;
+    box-shadow:0 0 20px #f004,inset 0 0 20px #f002;transition:all .2s;text-transform:uppercase;}
+  .start-btn:hover,.start-btn:active{background:linear-gradient(135deg,#6a1020,#aa2030);
+    box-shadow:0 0 40px #f008;transform:scale(1.05);}
+  .title-hint{margin-top:18px;color:var(--text-dim);font-size:11px;letter-spacing:2px;
+    animation:blink 1.5s step-end infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+  /* ── HUD ── */
+  #hud{display:flex;align-items:center;justify-content:space-between;
+    width:100%;max-width:520px;padding:8px 12px;
+    background:linear-gradient(to bottom,#1a0810,#120608);
+    border-bottom:1px solid #3a1525;flex-shrink:0;}
+  .hearts-display{display:flex;gap:6px;align-items:center;}
+  .heart{font-size:20px;filter:drop-shadow(0 0 4px var(--heart));
+    transition:filter .3s,transform .3s;display:inline-block;}
+  .heart.lost{filter:grayscale(1) brightness(.35);transform:scale(.85);}
+  .heart.shake{animation:heartShake .4s ease forwards;}
+  @keyframes heartShake{
+    0%,100%{transform:scale(1)}25%{transform:scale(1.5) rotate(-12deg)}
+    50%{transform:scale(.75)}75%{transform:scale(1.25) rotate(10deg)}}
+  .gems-display{color:var(--gem-blue);font-size:13px;letter-spacing:1px;}
+
+  /* ── CANVAS ── */
+  #gameCanvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;
+    cursor:none;flex-shrink:0;}
+
+  /* ── OVERLAY SCREENS ── */
+  .overlay-screen{position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;z-index:50;}
+  .overlay-screen.active{display:flex;}
+  #gameOverScreen{background:radial-gradient(ellipse,#1a0505 0%,#0a0305 100%);}
+  #clearScreen{background:radial-gradient(ellipse,#0a1a05 0%,#030a05 100%);}
+  .overlay-title{font-family:'Cinzel',serif;font-size:clamp(30px,8vw,68px);
+    font-weight:900;margin-bottom:14px;}
+  .overlay-sub{color:var(--text-dim);font-size:13px;margin-bottom:36px;
+    letter-spacing:2px;text-align:center;padding:0 20px;}
+  .overlay-btns{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+  .overlay-btn{padding:12px 30px;border:1px solid;font-family:'Cinzel',serif;
+    font-size:13px;font-weight:700;letter-spacing:3px;cursor:pointer;
+    transition:all .2s;text-transform:uppercase;background:none;}
+  .btn-danger{border-color:#aa2244;color:#ff4466;box-shadow:0 0 12px #aa224444;}
+  .btn-danger:hover{background:#200a10;box-shadow:0 0 24px #aa224488;transform:scale(1.05);}
+  .btn-safe{border-color:#226644;color:#44ff88;box-shadow:0 0 12px #22664444;}
+  .btn-safe:hover{background:#102010;box-shadow:0 0 24px #22664488;transform:scale(1.05);}
+
+  /* ── DEATH OVERLAYS ── */
+  #stoneOverlay{position:absolute;inset:0;
+    background:radial-gradient(ellipse,#9a906888 0%,#4a4030cc 100%);
+    display:none;z-index:30;pointer-events:none;}
+  #swallowOverlay{position:absolute;inset:0;
+    background:radial-gradient(ellipse,#00220066 0%,#000a00cc 100%);
+    display:none;z-index:30;pointer-events:none;}
+  #clearFlash{position:absolute;inset:0;
+    background:radial-gradient(ellipse,#ffff8888 0%,transparent 70%);
+    display:none;z-index:30;pointer-events:none;}
+  @keyframes clearPulse{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+
+  #rebornBadge{display:none;}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+
+  <div id="titleScreen">
+    <img src="Medusa.JPG" alt="Medusa" class="title-image">
+    <div class="title-en" style="margin-bottom: 20px;">The Gaze of Medusa</div>
+    <button class="start-btn" onclick="startGame()">START</button>
+  </div>
+
+  <div id="hud" style="display:none;">
+    <div class="hearts-display">
+      <span class="heart" id="h1">❤️</span>
+      <span class="heart" id="h2">❤️</span>
+      <span class="heart" id="h3">❤️</span>
+    </div>
+    <div class="gems-display"  id="gemsDisplay">💎 0/0</div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="rebornBadge"></div>
+  <div id="stoneOverlay"></div>
+  <div id="swallowOverlay"></div>
+  <div id="clearFlash"></div>
+
+  <div id="gameOverScreen" class="overlay-screen">
+    <div class="overlay-title" style="color:#ff3344;text-shadow:0 0 30px #ff000088;">GAME OVER</div>
+    <div class="overlay-sub" id="gameOverReason">石化してしまった…</div>
+    <div class="overlay-btns">
+      <button class="overlay-btn btn-safe"   onclick="restartGame()">PLAY AGAIN</button>
+      <button class="overlay-btn btn-danger" onclick="quitGame()">BACK TO TITLE</button>
+    </div>
+  </div>
+
+  <div id="clearScreen" class="overlay-screen">
+    <div class="overlay-title" style="color:#00ff88;text-shadow:0 0 30px #00ff8888;">CLEAR!</div>
+    <div class="overlay-sub">全ての宝石を回収した！</div>
+    <div class="overlay-btns">
+      <button class="overlay-btn btn-safe"   onclick="restartGame()">PLAY AGAIN</button>
+      <button class="overlay-btn btn-danger" onclick="quitGame()">BACK TO TITLE</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════
+//  AUDIO SYSTEM — ./sounds/ フォルダ, silent fallback
+// ═══════════════════════════════════════════════════════
+const SFX_DEF = {
+  title:        ['title.mp3',   true,  0.60],
+  stage:        ['stage.mp3',   true,  0.40],
+  button:       ['button.mp3',  false, 0.70],
+  gem:          ['gem.mp3',     false, 0.15],
+  medusa1:      ['medusa1.mp3', false, 0.08],
+  medusa2:      ['medusa2.mp3', false, 0.10],
+  stone:        ['stone.mp3',   false, 0.70],
+  snake:        ['snake.mp3',   false, 0.70],
+  clear:        ['clear.mp3',   false, 1.00],
+  over:         ['over.mp3',    false, 0.70],
+};
+const SOUNDS_DIR = './sounds/';
+
+let _actx   = null;
+let _master = null;
+let _bufs   = {};
+let _bgm    = null;
+let _sfxNodes = [];
+let _audioOk = false;
+
+function _initAudioCtx() {
+  if (_actx) return true;
+  try {
+    _actx   = new (window.AudioContext || window.webkitAudioContext)();
+    _master = _actx.createGain();
+    _master.gain.value = 1;
+    _master.connect(_actx.destination);
+    _audioOk = true;
+    for (const key of Object.keys(SFX_DEF)) _loadBuf(key);
+    return true;
+  } catch(e) { return false; }
+}
+
+function _loadBuf(key) {
+  if (!_actx) return;
+  const file = SOUNDS_DIR + SFX_DEF[key][0];
+  fetch(file)
+    .then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(ab => _actx.decodeAudioData(ab))
+    .then(buf => { _bufs[key] = buf; })
+    .catch(() => { _bufs[key] = null; });
+}
+
+function _resume() {
+  if (_actx && _actx.state === 'suspended') _actx.resume().catch(()=>{});
+}
+
+function playSfx(key) {
+  if (!_audioOk || !_actx) return;
+  _resume();
+  const buf = _bufs[key];
+  if (!buf) return;
+  try {
+    const [, loop, vol] = SFX_DEF[key];
+    const g   = _actx.createGain();
+    g.gain.value = vol;
+    g.connect(_master);
+    const src = _actx.createBufferSource();
+    src.buffer = buf;
+    src.loop   = loop;
+    src.connect(g);
+    src.start(0);
+    const entry = { src, g };
+    _sfxNodes.push(entry);
+    src.onended = () => {
+      const i = _sfxNodes.indexOf(entry);
+      if (i >= 0) _sfxNodes.splice(i, 1);
+    };
+    return entry;
+  } catch(e) {}
+}
+
+function stopAllSfx() {
+  for (const { src } of _sfxNodes) {
+    try { src.stop(0); } catch(e) {}
+  }
+  _sfxNodes = [];
+}
+
+function playBgm(key) {
+  stopBgm();
+  if (!_audioOk) return;
+  const node = playSfx(key);
+  if (node) _bgm = { ...node, key };
+}
+
+function stopBgm() {
+  if (!_bgm) return;
+  try { _bgm.src.stop(0); } catch(e) {}
+  _bgm = null;
+}
+
+function unlockAudio() {
+  if (_audioOk) return;
+  _initAudioCtx();
+}
+
+// ═══════════════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════════════
+const COLS = 15, ROWS = 13;
+let   CELL = 36;
+const HERO_SPEED    = 5.5;
+const SNAKE_SPEED   = 3.6;
+const BUF_WIN_SEC   = 0.28;
+const AXIS_SNAP     = 14;
+const INVINC_SEC    = 3.0;
+const DEATH_PAUSE   = 2000;
+const DV = { left:[-1,0], right:[1,0], up:[0,-1], down:[0,1] };
+
+let canvas, ctx;
+let lastTime = 0;
+
+// ═══════════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════════
+const PILLARS = [
+  {x:2,y:2},{x:3,y:2},{x:4,y:2},  {x:7,y:2},{x:8,y:2},  {x:10,y:2},{x:11,y:2},{x:12,y:2},
+  {x:2,y:4},{x:4,y:4},{x:6,y:4},  {x:8,y:4},{x:10,y:4}, {x:12,y:4},
+  {x:2,y:6},{x:3,y:6},{x:5,y:6},  {x:6,y:6},{x:8,y:6},  {x:9,y:6},{x:11,y:6},{x:12,y:6},
+  {x:2,y:8},{x:4,y:8},{x:6,y:8},  {x:8,y:8},{x:10,y:8}, {x:12,y:8},
+  {x:2,y:10},{x:3,y:10},{x:4,y:10},{x:7,y:10},{x:8,y:10},{x:10,y:10},{x:11,y:10},{x:12,y:10},
+];
+
+let gWallSet = new Set();
+function isWall(x,y) { return gWallSet.has(`${x},${y}`); }
+const MX = ()=>Math.floor(COLS/2);
+const MY = ()=>Math.floor(ROWS/2);
+
+function warpTile(tx,ty){
+  const mx=MX(),my=MY();
+  if(tx<0     &&ty===my) return{x:COLS-1,y:ty};
+  if(tx>=COLS &&ty===my) return{x:0,     y:ty};
+  if(ty<0     &&tx===mx) return{x:tx,    y:ROWS-1};
+  if(ty>=ROWS &&tx===mx) return{x:tx,    y:0};
+  return null;
+}
+
+function warpPx(px,py){
+  const mx=MX(),my=MY();
+  const midPy = my*CELL+CELL/2, midPx = mx*CELL+CELL/2;
+  const W=COLS*CELL, H=ROWS*CELL;
+  if(px<-CELL/2 && Math.abs(py-midPy)<CELL*0.6) px=W-CELL/2;
+  if(px> W-CELL/2 && Math.abs(py-midPy)<CELL*0.6) px= -CELL/2;
+  if(py<-CELL/2 && Math.abs(px-midPx)<CELL*0.6) py=H-CELL/2;
+  if(py> H-CELL/2 && Math.abs(px-midPx)<CELL*0.6) py= -CELL/2;
+  return {px,py};
+}
+
+function tileCentre(tx,ty){ return{ px:tx*CELL+CELL/2, py:ty*CELL+CELL/2 }; }
+
+function buildMap(){
+  const walls=[], gems=[];
+  const mx=MX(),my=MY();
+  for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++){
+    if(x===0||x===COLS-1||y===0||y===ROWS-1){
+      const gap=(x===0&&y===my)||(x===COLS-1&&y===my)||(y===0&&x===mx)||(y===ROWS-1&&x===mx);
+      if(!gap) walls.push({x,y});
+    }
+  }
+  walls.push(...PILLARS);
+  const ws=new Set(walls.map(w=>`${w.x},${w.y}`));
+  for(let x=1;x<COLS-1;x++) for(let y=1;y<ROWS-1;y++){
+    const k=`${x},${y}`;
+    if(!ws.has(k)&&!(x===1&&y===1)&&!(x===COLS-2&&y===ROWS-2))
+      gems.push({x,y,collected:false,type:(x+y*3)%3});
+  }
+  return{walls,gems};
+}
+
+function tilePassable(tx,ty){
+  const w=warpTile(tx,ty);
+  const cx=w?w.x:tx, cy=w?w.y:ty;
+  return cx>=0&&cx<COLS&&cy>=0&&cy<ROWS&&!isWall(cx,cy);
+}
+
+// ═══════════════════════════════════════════════════════
+//  ENTITY FACTORIES
+// ═══════════════════════════════════════════════════════
+function makeHero(tx=1,ty=1){
+  const c=tileCentre(tx,ty);
+  return{ px:c.px, py:c.py, tx, ty,
+          dir:null, bufDir:null,
+          speed:HERO_SPEED*CELL,
+          stoned:false, invincSec:0, blinkOn:true };
+}
+
+function makeSnake(){
+  const tx=COLS-2, ty=ROWS-2;
+  const c=tileCentre(tx,ty);
+  return{ px:c.px, py:c.py, tx, ty,
+          dir:'left', speed:SNAKE_SPEED*CELL,
+          atCentre:true };
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const MEDUSA_WARN   = 1.5;
+const MEDUSA_ACTIVE = 5.0;
+const MEDUSA_FADE   = 1.0;
+const MEDUSA_IDLE_MIN = 3.5;
+const MEDUSA_IDLE_RNG = 2.0;
+
+let state = {
+  phase:'title', lives:3,
+  walls:[], gems:[], totalGems:0, collectedGems:0,
+  hero:null, snake:null,
+  medusa:{ phase:'idle', dir:null, timer:0, visible:false },
+  dying:false, deathType:null, animTime:0,
+};
+
+function initGame(){
+  const map = buildMap();
+  gWallSet  = new Set(map.walls.map(w=>`${w.x},${w.y}`));
+
+  state = {
+    phase:'playing',
+    lives:3,
+    walls: map.walls,
+    gems:  map.gems,
+    totalGems: map.gems.length,
+    collectedGems: 0,
+    hero:  makeHero(),
+    snake: makeSnake(),
+    medusa:{ phase:'idle', dir:null,
+             timer: MEDUSA_IDLE_MIN + Math.random()*MEDUSA_IDLE_RNG,
+             visible:false },
+    dying:false, deathType:null, animTime:0,
+  };
+  updateHUD();
+}
+
+// ═══════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════
+const KEY_DIR={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
+                a:'left',d:'right',w:'up',s:'down'};
+let swipeX=0,swipeY=0;
+
+function requestDir(dir){
+  if(state.phase!=='playing'||state.dying||state.hero.invincSec>0) return;
+  state.hero.bufDir=dir;
+}
+
+document.addEventListener('keydown',e=>{
+  if(KEY_DIR[e.key]){e.preventDefault();unlockAudio();requestDir(KEY_DIR[e.key]);}
+});
+document.addEventListener('touchstart',e=>{
+  unlockAudio();
+  swipeX=e.touches[0].clientX; swipeY=e.touches[0].clientY;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-swipeX, dy=e.changedTouches[0].clientY-swipeY;
+  if(Math.abs(dx)<14&&Math.abs(dy)<14) return;
+  requestDir(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+},{passive:true});
+
+// ═══════════════════════════════════════════════════════
+//  HERO UPDATE
+// ═══════════════════════════════════════════════════════
+function updateHero(dt){
+  const h=state.hero;
+  if(h.invincSec>0){
+    h.invincSec=Math.max(0,h.invincSec-dt);
+    h.blinkOn=Math.floor(h.invincSec/0.1)%2===0;
+    return;
+  }
+  if(h.bufDir){
+    const c=tileCentre(h.tx,h.ty);
+    const dist=Math.hypot(h.px-c.px, h.py-c.py);
+    const win=BUF_WIN_SEC*h.speed;
+    if(dist<=win){
+      const [bdx,bdy]=DV[h.bufDir];
+      if(tilePassable(h.tx+bdx, h.ty+bdy)){
+        h.px=c.px; h.py=c.py;
+        h.dir=h.bufDir;
+      }
+      h.bufDir=null;
+    }
+  }
+  if(!h.dir) return;
+  if(state.medusa.phase==='active'&&state.medusa.dir===h.dir){
+    triggerDeath('stone'); return;
+  }
+  const [dx,dy]=DV[h.dir];
+  const spd=h.speed;
+  const c=tileCentre(h.tx,h.ty);
+  if(dx!==0) h.py+=(c.py-h.py)*Math.min(1,dt*AXIS_SNAP);
+  if(dy!==0) h.px+=(c.px-h.px)*Math.min(1,dt*AXIS_SNAP);
+  const wt=warpTile(h.tx+dx, h.ty+dy);
+  const aTx=wt?wt.x:h.tx+dx, aTy=wt?wt.y:h.ty+dy;
+  const wallAhead=isWall(aTx,aTy)||aTx<0||aTx>=COLS||aTy<0||aTy>=ROWS;
+  if(wallAhead){
+    const stop=tileCentre(h.tx,h.ty);
+    const move=dx!==0?(stop.px-h.px)*dx:(stop.py-h.py)*dy;
+    if(move<=0){ h.px=stop.px; h.py=stop.py; h.dir=null; return; }
+    let npx=h.px+dx*spd*dt, npy=h.py+dy*spd*dt;
+    if(dx!==0&&(stop.px-npx)*dx<0) npx=stop.px;
+    if(dy!==0&&(stop.py-npy)*dy<0) npy=stop.py;
+    h.px=npx; h.py=npy;
+    return;
+  }
+  let npx=h.px+dx*spd*dt, npy=h.py+dy*spd*dt;
+  const wp=warpPx(npx,npy); npx=wp.px; npy=wp.py;
+  const prevTx=h.tx, prevTy=h.ty;
+  h.px=npx; h.py=npy;
+  h.tx=Math.max(0,Math.min(COLS-1,Math.floor(h.px/CELL)));
+  h.ty=Math.max(0,Math.min(ROWS-1,Math.floor(h.py/CELL)));
+  if(h.tx!==prevTx||h.ty!==prevTy) onHeroTile(h.tx,h.ty);
+}
+
+function onHeroTile(tx,ty){
+  const gi=state.gems.findIndex(g=>g.x===tx&&g.y===ty&&!g.collected);
+  if(gi>=0){
+    state.gems[gi].collected=true;
+    state.collectedGems++; 
+    playSfx('gem');
+    updateHUD();
+    if(state.collectedGems>=state.totalGems){ triggerClear(); return; }
+  }
+  checkSnakeHit();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SNAKE UPDATE
+// ═══════════════════════════════════════════════════════
+function updateSnake(dt){
+  const s=state.snake;
+  if(state.hero.invincSec>0) return;
+  const [dx,dy]=DV[s.dir]||[0,0];
+  const spd=s.speed;
+  const c=tileCentre(s.tx,s.ty);
+  if(dx!==0) s.py+=(c.py-s.py)*Math.min(1,dt*12);
+  if(dy!==0) s.px+=(c.px-s.px)*Math.min(1,dt*12);
+  const dist=Math.hypot(s.px-c.px, s.py-c.py);
+  const passThresh=spd*dt*2.0;
+  if(dist<=passThresh&&!s.atCentre){
+    s.px=c.px; s.py=c.py;
+    s.atCentre=true;
+    const nd=pickSnakeDir(s.tx,s.ty);
+    if(nd) s.dir=nd;
+  }
+  const [ndx,ndy]=DV[s.dir]||[0,0];
+  let npx=s.px+ndx*spd*dt, npy=s.py+ndy*spd*dt;
+  const wp=warpPx(npx,npy); npx=wp.px; npy=wp.py;
+  const prevTx=s.tx, prevTy=s.ty;
+  s.px=npx; s.py=npy;
+  s.tx=Math.max(0,Math.min(COLS-1,Math.floor(s.px/CELL)));
+  s.ty=Math.max(0,Math.min(ROWS-1,Math.floor(s.py/CELL)));
+  if(s.tx!==prevTx||s.ty!==prevTy){
+    s.atCentre=false;
+    checkSnakeHit();
+  }
+}
+
+function pickSnakeDir(stx,sty){
+  const h=state.hero;
+  const dx=h.tx-stx, dy=h.ty-sty;
+  let pref;
+  if(Math.abs(dx)>=Math.abs(dy)){
+    pref=dx>0?['right','left']:['left','right'];
+    if(dy>0) pref=[pref[0],'down','up',pref[1]];
+    else if(dy<0) pref=[pref[0],'up','down',pref[1]];
+    else pref=[pref[0],pref[1],'up','down'];
+  } else {
+    pref=dy>0?['down','up']:['up','down'];
+    if(dx>0) pref=[pref[0],'right','left', pref[1]];
+    else if(dx<0) pref=[pref[0],'left', 'right',pref[1]];
+    else pref=[pref[0],pref[1],'right','left'];
+  }
+  for(const d of pref){
+    const [ddx,ddy]=DV[d];
+    const wt=warpTile(stx+ddx,sty+ddy);
+    const cx=wt?wt.x:stx+ddx, cy=wt?wt.y:sty+ddy;
+    if(!isWall(cx,cy)&&cx>=0&&cx<COLS&&cy>=0&&cy<ROWS) return d;
+  }
+  return null;
+}
+
+function checkSnakeHit(){
+  if(state.dying||state.hero.invincSec>0) return;
+  const h=state.hero,s=state.snake;
+  if(Math.hypot(h.px-s.px,h.py-s.py)<CELL*0.65) triggerDeath('snake');
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEDUSA
+// ═══════════════════════════════════════════════════════
+function updateMedusa(dt){
+  const m=state.medusa;
+  const dirs=['up','down','left','right'];
+  if(m.phase==='idle'){
+    m.timer-=dt;
+    if(m.timer<=0){
+      m.dir=dirs[Math.floor(Math.random()*4)];
+      m.phase='warning'; m.timer=MEDUSA_WARN; m.visible=true;
+      playSfx('medusa1');
+    }
+  } else if(m.phase==='warning'){
+    m.timer-=dt;
+    m.visible=Math.floor(m.timer/0.13)%2===0;
+    if(m.timer<=0){ m.phase='active'; m.timer=MEDUSA_ACTIVE; m.visible=true; }
+  } else if(m.phase==='active'){
+    m.timer-=dt;
+    if(m.timer<=0){ m.phase='fading'; m.timer=MEDUSA_FADE; }
+  } else if(m.phase==='fading'){
+    m.timer-=dt;
+    m.visible=Math.floor(m.timer/0.13)%2===0;
+    if(m.timer<=0){
+      playSfx('medusa2');
+      m.phase='idle'; m.dir=null; m.visible=false;
+      m.timer=MEDUSA_IDLE_MIN+Math.random()*MEDUSA_IDLE_RNG;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  DEATH / RESPAWN / CLEAR
+// ═══════════════════════════════════════════════════════
+function triggerDeath(type){
+  if(state.dying) return;
+  state.dying=true; state.deathType=type;
+  state.hero.dir=null; state.hero.bufDir=null;
+  stopBgm();
+  stopAllSfx();
+  state.medusa.phase='idle'; state.medusa.visible=false;
+  if(type==='stone'){
+    state.hero.stoned=true;
+    document.getElementById('stoneOverlay').style.display='block';
+    playSfx('stone');
+  } else {
+    document.getElementById('swallowOverlay').style.display='block';
+    playSfx('snake');
+  }
+  setTimeout(()=>{
+    document.getElementById('stoneOverlay').style.display='none';
+    document.getElementById('swallowOverlay').style.display='none';
+    state.hero.stoned=false;
+    state.lives=Math.max(0,state.lives-1);
+    updateHUD();
+    shakeHeart(state.lives+1);
+    if(state.lives<=0){
+      document.getElementById('gameOverReason').textContent=
+        type==='stone'?'石化してしまった…':'蛇に飲み込まれた…';
+      state.phase='gameover';
+      document.getElementById('gameOverScreen').classList.add('active');
+      playSfx('over');
+    } else {
+      respawnHero();
+    }
+  }, DEATH_PAUSE);
+}
+
+function shakeHeart(idx){
+  if(idx<1||idx>3) return;
+  const el=document.getElementById(`h${idx}`);
+  el.classList.remove('shake'); void el.offsetWidth;
+  el.classList.add('shake');
+  setTimeout(()=>el.classList.remove('shake'),500);
+}
+
+function respawnHero(){
+  const h=makeHero(1,1);
+  h.invincSec=INVINC_SEC;
+  state.hero=h;
+  state.dying=false;
+  state.medusa.phase='idle';
+  state.medusa.timer=MEDUSA_IDLE_MIN;
+  state.snake=makeSnake();
+}
+
+function triggerClear(){
+  state.phase='clear';
+  stopBgm();
+  stopAllSfx();
+  state.medusa.phase='idle'; state.medusa.visible=false;
+  const f=document.getElementById('clearFlash');
+  f.style.display='block';
+  f.style.animation='none'; void f.offsetWidth;
+  f.style.animation='clearPulse 1s ease-out forwards';
+  setTimeout(()=>{
+    f.style.display='none';
+    document.getElementById('clearScreen').classList.add('active');
+    playSfx('clear');
+  }, 2000);
+}
+
+// ═══════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════
+function updateHUD(){
+  document.getElementById('gemsDisplay').textContent=`💎 ${state.collectedGems}/${state.totalGems}`;
+  for(let i=1;i<=3;i++) document.getElementById(`h${i}`).classList.toggle('lost',i>state.lives);
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════
+function gameLoop(ts){
+  requestAnimationFrame(gameLoop);
+  const dt=Math.min((ts-lastTime)/1000, 0.05);
+  lastTime=ts;
+  if(state.phase==='title') return;
+  if(state.phase!=='playing'){ drawGame(); return; }
+  state.animTime+=dt;
+  if(!state.dying){
+    updateHero(dt);
+    updateSnake(dt);
+    updateMedusa(dt);
+  }
+  drawGame();
+}
+
+// ═══════════════════════════════════════════════════════
+//  DRAW
+// ═══════════════════════════════════════════════════════
+function drawGame(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#0e0810'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  drawFloor();
+  drawWalls();
+  drawWarpGlow();
+  drawGems();
+  drawSnake();
+  drawHero();
+  drawMedusa();
+}
+
+function drawFloor(){
+  for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++){
+    if(!isWall(x,y)){
+      ctx.fillStyle=(x+y)%2===0?'#12090e':'#110809';
+      ctx.fillRect(x*CELL,y*CELL,CELL,CELL);
+    }
+  }
+}
+
+function drawWalls(){
+  for(const w of state.walls){
+    const wx=w.x*CELL,wy=w.y*CELL;
+    ctx.fillStyle='#1e0f18'; ctx.fillRect(wx,wy,CELL,CELL);
+    ctx.fillStyle='#2a1520'; ctx.fillRect(wx+2,wy+2,CELL-4,CELL-4);
+    ctx.fillStyle='#3a2030';
+    ctx.fillRect(wx+2,wy+2,CELL-4,2);
+    ctx.fillRect(wx+2,wy+2,2,CELL-4);
+  }
+}
+
+function drawWarpGlow(){
+  const g=Math.sin(state.animTime*3.5)*0.5+0.5;
+  ctx.shadowColor='#8844ff'; ctx.shadowBlur=8*g;
+  ctx.fillStyle=`rgba(88,44,200,${0.22+0.18*g})`;
+  const mx=MX(),my=MY();
+  ctx.fillRect(0,my*CELL,CELL,CELL);
+  ctx.fillRect((COLS-1)*CELL,my*CELL,CELL,CELL);
+  ctx.fillRect(mx*CELL,0,CELL,CELL);
+  ctx.fillRect(mx*CELL,(ROWS-1)*CELL,CELL,CELL);
+  ctx.shadowBlur=0;
+}
+
+function drawGems(){
+  const cols=['#00e5ff','#00aaff','#aa44ff'];
+  const glws=['#00e5ff88','#00aaff88','#aa44ff88'];
+  for(const g of state.gems){
+    if(g.collected) continue;
+    const p=Math.sin(state.animTime*5+g.x+g.y)*0.28+0.72;
+    const cx=g.x*CELL+CELL/2,cy=g.y*CELL+CELL/2,r=CELL*0.21*p;
+    ctx.shadowColor=glws[g.type]; ctx.shadowBlur=5; ctx.fillStyle=cols[g.type];
+    ctx.beginPath();
+    ctx.moveTo(cx,cy-r); ctx.lineTo(cx+r*0.6,cy);
+    ctx.lineTo(cx,cy+r); ctx.lineTo(cx-r*0.6,cy);
+    ctx.closePath(); ctx.fill(); ctx.shadowBlur=0;
+  }
+}
+
+function drawSnake(){
+  const s=state.snake;
+  const sx=s.px, sy=s.py;
+  const r=CELL*0.38, bob=Math.sin(state.animTime*8)*1.5;
+  const dir=s.dir||'left';
+  ctx.shadowColor='#00cc44'; ctx.shadowBlur=10;
+  ctx.fillStyle='#2a8830';
+  ctx.beginPath(); ctx.ellipse(sx,sy+bob,r,r*0.85,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#3aaa40';
+  ctx.beginPath(); ctx.ellipse(sx,sy+bob,r*0.68,r*0.58,0,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0;
+  ctx.fillStyle='#ff2200';
+  const eo=r*0.28;
+  ctx.beginPath(); ctx.arc(sx-eo,sy-eo*0.5+bob,r*0.14,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sx+eo,sy-eo*0.5+bob,r*0.14,0,Math.PI*2); ctx.fill();
+  const tp=Math.sin(state.animTime*12);
+  if(tp>0){
+    ctx.strokeStyle='#ff4466'; ctx.lineWidth=1.5;
+    let ox=0,oy=0;
+    if(dir==='right')ox=r; else if(dir==='left')ox=-r;
+    else if(dir==='up')oy=-r; else oy=r;
+    const tl=r*0.5*tp, px=sx+ox, py=sy+oy+bob;
+    ctx.beginPath(); ctx.moveTo(px,py);
+    if(dir==='right'){ctx.lineTo(px+tl,py-3);ctx.moveTo(px+tl*0.7,py);ctx.lineTo(px+tl,py+3);}
+    else if(dir==='left'){ctx.lineTo(px-tl,py-3);ctx.moveTo(px-tl*0.7,py);ctx.lineTo(px-tl,py+3);}
+    else if(dir==='up'){ctx.lineTo(px-3,py-tl);ctx.moveTo(px,py-tl*0.7);ctx.lineTo(px+3,py-tl);}
+    else{ctx.lineTo(px-3,py+tl);ctx.moveTo(px,py+tl*0.7);ctx.lineTo(px+3,py+tl);}
+    ctx.stroke();
+  }
+}
+
+function drawHero(){
+  const h=state.hero;
+  const hx=h.px, hy=h.py, r=CELL*0.36;
+  if(h.invincSec>0&&!h.blinkOn) return;
+  if(h.stoned){
+    ctx.shadowColor='#887766'; ctx.shadowBlur=4;
+    ctx.fillStyle='#6a6050'; ctx.beginPath(); ctx.arc(hx,hy,r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#8a7a60'; ctx.beginPath(); ctx.arc(hx-r*0.2,hy-r*0.2,r*0.28,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#4a3a30'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(hx-r*0.3,hy-r*0.5); ctx.lineTo(hx,hy+r*0.2); ctx.lineTo(hx+r*0.4,hy+r*0.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx+r*0.2,hy-r*0.4); ctx.lineTo(hx-r*0.1,hy+r*0.1); ctx.stroke();
+    ctx.shadowBlur=0; return;
+  }
+  const bob=Math.sin(state.animTime*7)*1.5;
+  if(h.invincSec>0){
+    ctx.strokeStyle=`rgba(100,200,255,${0.5+0.5*Math.sin(state.animTime*20)})`;
+    ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(hx,hy+bob,r+5,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.shadowColor='#ffd70066'; ctx.shadowBlur=12;
+  ctx.fillStyle='#c0a040'; ctx.beginPath(); ctx.arc(hx,hy+bob,r,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#e8c060'; ctx.beginPath(); ctx.arc(hx,hy+bob,r*0.72,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#1a1008'; ctx.beginPath(); ctx.ellipse(hx,hy-r*0.1+bob,r*0.44,r*0.27,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#44aaff';
+  ctx.beginPath(); ctx.arc(hx-r*0.12,hy-r*0.14+bob,r*0.08,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx+r*0.12,hy-r*0.14+bob,r*0.08,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#ff4444'; ctx.beginPath(); ctx.arc(hx,hy+r*0.28+bob,r*0.12,0,Math.PI*2); ctx.fill();
+  if(h.dir||h.bufDir){
+    const d=h.bufDir||h.dir;
+    const a={right:0,left:Math.PI,up:-Math.PI/2,down:Math.PI/2}[d];
+    ctx.fillStyle=h.bufDir?'rgba(255,160,40,0.75)':'rgba(255,220,80,0.45)';
+    ctx.beginPath(); ctx.arc(hx+Math.cos(a)*(r+5),hy+bob+Math.sin(a)*(r+5),3.5,0,Math.PI*2); ctx.fill();
+  }
+  ctx.shadowBlur=0;
+}
+
+function drawMedusa(){
+  const m=state.medusa;
+  if(m.phase==='idle'||!m.visible) return;
+  const mx=MX(),my=MY();
+  let ex,ey;
+  if(m.dir==='left') {ex=0;     ey=my;}
+  if(m.dir==='right'){ex=COLS-1;ey=my;}
+  if(m.dir==='up')   {ex=mx;    ey=0;}
+  if(m.dir==='down') {ex=mx;    ey=ROWS-1;}
+  const cx=ex*CELL+CELL/2, cy=ey*CELL+CELL/2;
+  const pulse=Math.sin(state.animTime*12)*0.5+0.5, r=CELL*0.44;
+  const gr=ctx.createRadialGradient(cx,cy,0,cx,cy,r*2.2);
+  gr.addColorStop(0,`rgba(255,0,0,${0.65*pulse})`);
+  gr.addColorStop(0.5,`rgba(160,0,0,${0.3*pulse})`);
+  gr.addColorStop(1,'rgba(80,0,0,0)');
+  ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(cx,cy,r*2.2,0,Math.PI*2); ctx.fill();
+  ctx.shadowColor='#ff0000'; ctx.shadowBlur=22;
+  ctx.fillStyle='#160303'; ctx.beginPath(); ctx.ellipse(cx,cy,r,r*0.74,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=`rgba(210,0,0,${0.8+0.2*pulse})`; ctx.beginPath(); ctx.arc(cx,cy,r*0.59,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(cx,cy,r*0.29,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=`rgba(255,60,0,${0.75*pulse})`; ctx.beginPath(); ctx.arc(cx,cy,r*0.13,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=`rgba(180,0,0,${0.45*pulse})`; ctx.lineWidth=1;
+  for(let i=0;i<8;i++){
+    const a=(i/8)*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*r*0.62, cy+Math.sin(a)*r*0.46);
+    ctx.lineTo(cx+Math.cos(a)*r*1.05, cy+Math.sin(a)*r*0.78);
+    ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+  if(m.phase==='warning'||m.phase==='active') drawDirWarning(m.dir, m.phase==='active'?1:pulse);
+}
+
+function drawDirWarning(dir,alpha){
+  const mx=MX(),my=MY();
+  const pulse=Math.sin(state.animTime*9)*0.5+0.5;
+  ctx.save();
+  for(let i=1;i<=5;i++){
+    let ax,ay;
+    if(dir==='left') {ax=i;      ay=my;}
+    if(dir==='right'){ax=COLS-1-i;ay=my;}
+    if(dir==='up')   {ax=mx;     ay=i;}
+    if(dir==='down') {ax=mx;     ay=ROWS-1-i;}
+    if(ax<0||ax>=COLS||ay<0||ay>=ROWS||isWall(ax,ay)) continue;
+    const intensity=(1-(i/5)*0.6)*alpha*(0.22+0.18*pulse);
+    ctx.fillStyle=`rgba(255,20,0,${intensity})`;
+    ctx.fillRect(ax*CELL+1,ay*CELL+1,CELL-2,CELL-2);
+  }
+  ctx.restore();
+}
+
+function resizeCanvas(){
+  const hudH=document.getElementById('hud').offsetHeight||44;
+  CELL=Math.floor(Math.min(window.innerWidth/COLS,(window.innerHeight-hudH)/ROWS));
+  canvas.width=CELL*COLS; canvas.height=CELL*ROWS;
+}
+
+function startGame(){
+  unlockAudio();
+  playSfx('button');
+  document.getElementById('titleScreen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  initGame();
+  stopBgm();
+  playBgm('stage');
+}
+
+function quitGame(){
+  playSfx('button');
+  document.getElementById('gameOverScreen').classList.remove('active');
+  document.getElementById('clearScreen').classList.remove('active');
+  document.getElementById('hud').style.display='none';
+  document.getElementById('titleScreen').style.display='flex';
+  state.phase='title';
+  stopBgm(); playBgm('title');
+}
+
+function restartGame(){
+  playSfx('button');
+  document.getElementById('gameOverScreen').classList.remove('active');
+  document.getElementById('clearScreen').classList.remove('active');
+  initGame();
+  stopBgm(); playBgm('stage');
+}
+
+window.addEventListener('load',()=>{
+  canvas=document.getElementById('gameCanvas');
+  ctx=canvas.getContext('2d');
+  resizeCanvas();
+  lastTime=performance.now();
+  requestAnimationFrame(gameLoop);
+  const onFirstGesture = () => {
+    unlockAudio();
+    setTimeout(() => { if (!_bgm) playBgm('title'); }, 200);
+  };
+  document.addEventListener('pointerdown', onFirstGesture, {once:true});
+  document.addEventListener('keydown',     onFirstGesture, {once:true});
+});
+window.addEventListener('resize',resizeCanvas);
+</script>
+</body>
+</html>
