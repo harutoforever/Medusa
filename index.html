@@ -873,6 +873,7 @@ function startGame(){
 }
 
 function quitGame(){
+  stopAllSfx();
   playSfx('button');
   document.getElementById('gameOverScreen').classList.remove('active');
   document.getElementById('clearScreen').classList.remove('active');
@@ -883,6 +884,7 @@ function quitGame(){
 }
 
 function restartGame(){
+  stopAllSfx();
   playSfx('button');
   document.getElementById('gameOverScreen').classList.remove('active');
   document.getElementById('clearScreen').classList.remove('active');
